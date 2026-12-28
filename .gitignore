@@ -1,0 +1,9 @@
+artwork/*
+!artwork/prompts.md
+dist/
+*.zip
+__pycache__/
+.DS_Store
+Thumbs.db
+.checks/
+.env*

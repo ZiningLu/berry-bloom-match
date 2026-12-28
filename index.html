@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+  <meta name="theme-color" content="#ffe3da">
+  <meta name="description" content="和莓莓兔一起收集星糖、打碎冰块、接住樱花。18 关中文花园消消乐，可离线游玩。">
+  <title>莓莓消消乐 · 春日莓园</title>
+  <link rel="icon" href="assets/berry.webp">
+  <link rel="preload" as="image" href="assets/orchard.webp">
+  <link rel="stylesheet" href="src/game.css">
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="map-icon" viewBox="0 0 24 24"><path d="m2 5 6-2 8 3 6-2v15l-6 2-8-3-6 2zM8 3v15m8-12v15"/></symbol>
+    <symbol id="audio-icon" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z" fill="currentColor"/><path d="M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></symbol>
+    <symbol id="mute-icon" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z" fill="currentColor"/><path d="m16 9 6 6m0-6-6 6"/></symbol>
+    <symbol id="gear-icon" viewBox="0 0 24 24"><path d="M10 2h4l.7 2.6 2.2 1.2 2.6-.7 2 3.5-1.9 1.9v3l1.9 1.9-2 3.5-2.6-.7-2.2 1.2L14 22h-4l-.7-2.6-2.2-1.2-2.6.7-2-3.5 1.9-1.9v-3L2.5 8.6l2-3.5 2.6.7 2.2-1.2z"/><circle cx="12" cy="12" r="3.5"/></symbol>
+    <symbol id="close-icon" viewBox="0 0 24 24"><path d="M6 6l12 12m0-12L6 18"/></symbol>
+    <symbol id="lock-icon" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></symbol>
+    <symbol id="hand-icon" viewBox="0 0 24 24"><path d="M8 14V5a1.8 1.8 0 1 1 3.6 0v6q1.4-2 3.2-.2 1.9-.9 3 1.2 3-.6 3 2.4L20 19c-.2 2-2 3-4 3h-4q-2 0-3.5-2l-5-6a2 2 0 0 1 3-2.3L8 14Z" fill="#fff7d9"/><path d="M15 5h6l-2-2m2 2-2 2"/></symbol>
+    <symbol id="restart-icon" viewBox="0 0 24 24"><path d="M3 4v6h6M3.5 10A9 9 0 1 1 4 16"/></symbol>
+  </svg>
+  <div class="garden" aria-hidden="true"></div>
+  <div class="petals" aria-hidden="true"></div>
+  <header>
+    <img class="brand" src="assets/logo.webp" alt="莓莓消消乐" draggable="false">
+    <nav aria-label="游戏菜单">
+      <button class="glaze map" id="map"><svg><use href="#map-icon"/></svg><span>选关</span></button>
+      <button class="glaze" id="sound" aria-label="关闭声音" title="关闭声音"><svg><use href="#audio-icon"/></svg></button>
+      <button class="glaze" id="settings" aria-label="设置与玩法" title="设置与玩法"><svg><use href="#gear-icon"/></svg></button>
+    </nav>
+  </header>
+  <main>
+    <aside class="hud" aria-label="本关进度">
+      <div class="character">
+        <img src="assets/bunny.webp" class="rabbit" alt="莓莓兔" draggable="false">
+        <div class="ribbon"><span id="level">第 1 关</span></div>
+      </div>
+      <div class="panel">
+        <section class="moves">
+          <h2>剩余步数</h2>
+          <strong id="moves">24</strong>
+        </section>
+        <section class="targets">
+          <h2>本关目标</h2>
+          <div id="goals"></div>
+        </section>
+        <section class="points">
+          <div class="scoreline"><span>得分</span><strong id="score">0</strong></div>
+          <div class="track" aria-label="星级进度">
+            <div id="fill"></div>
+            <img src="assets/star.webp" alt=""><img src="assets/star.webp" alt=""><img src="assets/star.webp" alt="">
+          </div>
+        </section>
+      </div>
+    </aside>
+    <div class="play-area">
+      <div class="frame">
+        <div class="trim"></div>
+        <div id="board" tabindex="0" role="grid" aria-label="消除棋盘，方向键移动，回车选择两颗相邻糖果" aria-rowcount="8" aria-colcount="8">
+          <div id="squares" aria-hidden="true"></div>
+          <div id="pieces"></div>
+          <div id="bursts" aria-hidden="true"></div>
+        </div>
+        <i class="stud tl"></i><i class="stud tr"></i><i class="stud bl"></i><i class="stud br"></i>
+      </div>
+      <div class="guide" id="guide" role="status"><svg><use href="#hand-icon"/></svg><span id="guideText"></span></div>
+    </div>
+    <aside class="tools" aria-label="道具">
+      <button id="wand" class="booster" aria-label="魔法棒，消除任意一格" title="魔法棒 · 消除任意一格">
+        <i><img src="assets/wand.webp" alt=""><b id="wandCount">3</b></i><span>魔法棒</span>
+      </button>
+      <button id="mix" class="booster" aria-label="重排棋盘" title="重排 · 打乱糖果，不消耗步数">
+        <i><img src="assets/mix.webp" alt=""><b id="mixCount">2</b></i><span>重排</span>
+      </button>
+      <button id="hint" class="booster" aria-label="提示下一步" title="提示 · 寻找可交换的一对">
+        <i><img src="assets/hint.webp" alt=""></i><span>提示</span>
+      </button>
+    </aside>
+  </main>
+  <div id="effects" aria-hidden="true"></div>
+  <div class="sr" id="announce" aria-live="polite"></div>
+  <dialog id="popup" aria-labelledby="heading"></dialog>
+  <audio id="music" src="assets/tea.mp3" preload="none" loop></audio>
+  <script src="src/engine.js"></script>
+  <script src="src/game.js"></script>
+</body>
+</html>
