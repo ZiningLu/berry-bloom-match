@@ -1,5 +1,7 @@
 # 🍓 莓莓消消乐 · Berry Bloom Match
 
+**[点击直接玩 · 手机和电脑均可打开](https://zininglu.github.io/berry-bloom-match/)**
+
 和莓莓兔从春日莓园走到繁花盛宴，探索 **50 章、500 关**，最多收集 **1,500 颗星**。网页版与抖音小游戏版使用同一套关卡和消除规则。
 
 **[下载游戏 ZIP](https://github.com/ZiningLu/berry-bloom-match/archive/refs/heads/main.zip)**，解压后双击 `index.html` 就能玩。请保留同一目录下的 `assets` 和 `src` 文件夹。游戏无需联网、注册或安装依赖。
