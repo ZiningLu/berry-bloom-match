@@ -19,6 +19,7 @@ const code=text('src/game.js');
 const standalone=text('index.html')
   .replace(/assets\/([\w.-]+)/g,inline)
   .replace('<link rel="stylesheet" href="src/game.css">',()=>'<style>'+css+'</style>')
+  .replace('<script src="src/campaign.js"></script>',()=>'<script>'+text('src/campaign.js')+'</script>')
   .replace('<script src="src/engine.js"></script>',()=>'<script>'+text('src/engine.js')+'</script>')
   .replace('<script src="src/game.js"></script>',()=>{
     const sprites=Object.fromEntries([...require('../src/engine').art,'wand'].map(name=>[name,assets[name+'.webp']]));

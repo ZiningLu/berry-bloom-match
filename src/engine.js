@@ -2,9 +2,21 @@
 const Berry = (() => {
   'use strict';
   const N = 8, SIZE = N * N, RAINBOW = 6, ICE = 7, FLOWER = 8;
-  const names = ['草莓', '星糖', '蓝莓', '四叶草', '爱心', '香橙', '彩虹糖', '冰块', '樱花'];
-  const art = ['berry', 'star', 'blue', 'leaf', 'heart', 'orange', 'rainbow', 'ice', 'flower'];
-  const chapters = ['春日莓园', '云朵茶会', '星糖花宴'];
+  const CRAFT=9;
+  const names = ['草莓', '星糖', '蓝莓', '四叶草', '爱心', '香橙', '彩虹糖', '冰块', '樱花','特殊糖'];
+  const art = ['berry', 'star', 'blue', 'leaf', 'heart', 'orange', 'rainbow', 'ice', 'flower','rainbow'];
+  const campaign=typeof BerryCampaign!=='undefined'?BerryCampaign:require('./campaign.js');
+  const {chapters,perChapter}=campaign;
+  const chapterOf=id=>Math.floor(id/perChapter);
+  const layers=ice=>ice.reduce((n,v)=>n+Number(v),0);
+  function objective(s){
+    if(s.left[FLOWER]&&s.board.slice(48,56).some(t=>t.c===FLOWER)) return '倒数第二行的樱花可直接向下滑动收集';
+    if(s.left[CRAFT])return '合成特殊糖，四连、五连或 T、L 形都算';
+    if(s.ice.includes(2))return '深蓝色双层冰需要在同一格消除两次';
+    if(s.left[FLOWER])return '消除花朵下方的糖果，让樱花落到底部';
+    if(s.left[ICE])return '消除冰块上的糖果，就能打碎冰块';
+    return '';
+  }
   const all = Array.from({ length: SIZE }, (_, i) => i);
   const x = i => i % N, y = i => Math.floor(i / N);
   const inBounds = i => Number.isInteger(i) && i >= 0 && i < SIZE;
@@ -46,6 +58,7 @@ const Berry = (() => {
     if (flowers.length) goals.push([FLOWER, flowers.length]);
     return {id, name, moves, colors, goals, ice, flowers, par: 4500 + id*125 + (mask ? 800 : 0)};
   });
+  campaign.extend(levels,{ICE,FLOWER,CRAFT});
   const item = (c, p='') => ({c,p});
   function swap(board, a, b) { [board[a], board[b]] = [board[b], board[a]]; }
   function runs(board) {
@@ -88,26 +101,42 @@ const Berry = (() => {
     return result;
   }
   const special = t => !!t.p || t.c===RAINBOW;
+  // A blossom one row above the exit can be delivered directly for one move.
+  const delivers=(a,b)=>y(a)===N-2&&b===a+N;
   function combo(a,b) {
     if (a.c===FLOWER || b.c===FLOWER) return false;
     return a.c===RAINBOW || b.c===RAINBOW || (special(a) && special(b));
+  }
+  // A swap on a settled board can only create a run through one of its two endpoints.
+  function connects(b,i){
+    const c=b[i].c;
+    if(c>=RAINBOW)return false;
+    for(const step of [1,N]){
+      const k=step===1?x(i):y(i);
+      const left=k>0&&b[i-step].c===c,right=k<7&&b[i+step].c===c;
+      if((left&&right)||(left&&k>1&&b[i-2*step].c===c)||(right&&k<6&&b[i+2*step].c===c))return true;
+    }
+    return false;
   }
   function choices(state, firstOnly=false) {
     const {board,ice,left} = state, moves = [];
     for (let a=0; a<SIZE; a++) for(const b of [a+1,a+N]) {
       if (!neighbors(a,b)) continue;
       const u=board[a], v=board[b];
-      if (combo(u,v)) {
+      if(u.c===FLOWER && delivers(a,b)){
+        moves.push({a,b,weight:55});
+      } else if (combo(u,v)) {
         moves.push({a,b,weight:u.c===v.c && u.c===RAINBOW ? 1000 : 70});
       } else if (u.c!==v.c) {
         swap(board,a,b);
+        if(!connects(board,a)&&!connects(board,b)){swap(board,a,b);continue;}
         const matches = runs(board);
         let weight = 0;
         for(const m of matches) {
-          if (m.cells.length>=4) weight+=m.cells.length===4?14:45;
+          if (m.cells.length>=4) weight+=(m.cells.length===4?14:45)+(left[CRAFT]?22:0);
           for (const i of m.cells) {
             weight+=1 + (left[board[i].c]>0?2:0) + (ice[i]?6:0) + (special(board[i])?12:0);
-            if (left[FLOWER]) for(let j=i-N; j>=0; j-=N) if(board[j].c===FLOWER) weight+=6;
+            if (left[FLOWER]) for(let j=i-N; j>=0; j-=N) if(board[j].c===FLOWER) weight+=10;
           }
         }
         swap(board,a,b);
@@ -135,7 +164,10 @@ const Berry = (() => {
     const l=levels[id], board=Array(SIZE).fill(null);
     for (const i of l.flowers) board[i]=item(FLOWER);
     const state={id,board,ice:l.ice.slice(),left:Object.fromEntries(l.goals),score:0,moves:l.moves,wand:3,mix:2};
-    do { fill(state,random); } while(!choices(state,true).length);
+    do {
+      fill(state,random);
+      for(const [i,p] of l.gifts||[])board[i]=p==='rainbow'?item(RAINBOW):item(board[i].c,p);
+    } while(!choices(state,true).length);
     return state;
   }
   function shuffle(state,random) {
@@ -198,7 +230,8 @@ const Berry = (() => {
       if (!neighbors(a,b)) return frames;
       swap(board,a,b);
       combined=combo(board[a],board[b]);
-      if(!combined && !runs(board).length) {
+      const delivery=(board[b].c===FLOWER && delivers(a,b)) || (board[a].c===FLOWER && delivers(b,a));
+      if(!combined && !delivery && !runs(board).length) {
         swap(board,a,b);
         return [{type:'invalid',a,b}];
       }
@@ -245,8 +278,9 @@ const Berry = (() => {
       for (const i of hits) {
         const c=board[i].c;
         if (state.left[c]) state.left[c]--;
-        if (state.ice[i]) { state.ice[i]=false; state.left[ICE]--; }
+        if (state.ice[i]) { state.ice[i]=state.ice[i]===2; state.left[ICE]--; }
       }
+      if(state.left[CRAFT])state.left[CRAFT]=Math.max(0,state.left[CRAFT]-born.length);
       const points = Math.round((hits.size*40+born.length*70+blasts.length*90)*(1+.25*Math.min(6,chain-1)));
       state.score+=points;
       frames.push({type:'match',hits:[...hits],born,blasts,points,chain,left:{...state.left},score:state.score,ice:state.ice.slice()});
@@ -260,7 +294,7 @@ const Berry = (() => {
     }
     return frames;
   }
-  return {N, SIZE, RAINBOW, ICE, FLOWER, art, names, chapters, levels, x, y, neighbors, groups, runs,
+  return {N, SIZE, RAINBOW, ICE, FLOWER, CRAFT, art, names, chapters, levels, perChapter, chapterOf, layers, objective, x, y, neighbors, groups, runs,
           create, choices, turn, outcome, total, stars};
 })();
 if (typeof module!=='undefined') module.exports = Berry;

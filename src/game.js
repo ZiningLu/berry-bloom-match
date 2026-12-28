@@ -101,7 +101,9 @@
       }
       el.dataset.p=t.p;
       el.setAttribute('aria-label',`第${y(i)+1}行第${x(i)+1}列 ${ice[i]?'冰冻':''}${specialNames[t.p]}${names[t.c]}`);
-      squares[i].classList.toggle('iced',ice[i]);
+      squares[i].classList.toggle('iced',!!ice[i]);
+      squares[i].classList.toggle('double',ice[i]===2);
+      if(ice[i]===2)el.setAttribute('aria-label',el.getAttribute('aria-label').replace('冰冻','双层冰'));
     });
   }
   function pulse(el){
@@ -110,6 +112,7 @@
   }
   function updateHUD(s,init=false){
     $('level').textContent=`第 ${s.id+1} 关`;
+    $('level').classList.toggle('long',s.id>=99);
     if($('moves').textContent!==String(s.moves) && !init) pulse($('moves'));
     $('moves').textContent=s.moves;
     $('moves').classList.toggle('low',s.moves<=5);
@@ -131,8 +134,8 @@
   function guide(){
     if(aiming) return '点一颗糖果消除，再点魔法棒取消';
     if(!disk) return '当前浏览器无法保存，进度仅本次有效';
-    if(game.left[B.FLOWER]) return '消除花朵下方的糖果，让樱花落到底部';
-    if(game.left[B.ICE]) return '消除冰块上的糖果，就能打碎冰块';
+    const task=B.objective(game);
+    if(task)return task;
     if(game.board.some(t=>t.c===B.RAINBOW)) return '交换彩虹糖，消除所有同色糖果';
     if(game.id===0 && game.moves>20) return '滑动交换，连成 3 个相同糖果即可消除';
     return ['四个连成一线，合成条纹糖','五个连成一线，合成彩虹糖','遇到难题，点亮灯泡看提示','交换两颗特殊糖果，触发双重魔法'][game.id%4];
@@ -193,8 +196,8 @@
     popup.close();page='play';
     game=!fresh && record.rounds[id] || B.create(id);
     if(!Array.isArray(game.board) || game.board.length!==SIZE || game.id!==id) game=B.create(id);
-    chapter=Math.floor(id/6);
-    document.body.dataset.chapter=chapter;
+    chapter=B.chapterOf(id);
+    document.body.dataset.chapter=chapter%5;
     document.body.classList.toggle('reduced',settings.reduced);
     document.title='莓莓消消乐 · '+levels[id].name;
     $('effects').replaceChildren();$('bursts').replaceChildren();
@@ -405,7 +408,7 @@ function choose(i){
   };
   $('mix').onclick=()=>play({kind:'mix'});
   $('hint').onclick=()=>{if(!locked){resetSelection();showHint(true);}};
-  $('map').onclick=()=>openWhenReady(()=>{chapter=Math.floor(game.id/6);picker();});
+  $('map').onclick=()=>openWhenReady(()=>{chapter=B.chapterOf(game.id);picker();});
   $('settings').onclick=()=>openWhenReady(options);
   document.addEventListener('keydown',e=>{
     if(e.key==='Escape'&&!popup.open){
@@ -434,11 +437,34 @@ function choose(i){
     (popup.querySelector('.primary,.current') || popup.querySelector('button'))?.focus({preventScroll:true});
     popup.scrollTop=0;
   }
-  function picker(){
+  function mapFooter(dir=false){
     const sum=record.best.reduce((a,b)=>a+(b?.stars||0),0);
+    return `<p>已收集 ${sum} / ${levels.length*3} 颗星 · 已通关 ${record.best.length} / ${levels.length} 关</p>
+      <div class="actions">${dir?btn('back','返回选关'):btn('directory','章节目录')}${btn('latest','定位最新关','primary')}</div>`;
+  }
+  function directory(section){
+    const first=section*10,latest=B.chapterOf(unlocked());
+    const tabs=Array.from({length:Math.ceil(B.chapters.length/10)},(_,i)=>
+      `<button data-cmd="section-${i}" aria-label="第 ${i*10+1} 至 ${(i+1)*10} 章" aria-pressed="${i===section}"><span>${i*10+1}–${(i+1)*10}</span></button>`);
+    const cards=B.chapters.slice(first,first+10).map((name,j)=>{
+      const i=first+j,lo=i*B.perChapter,hi=lo+B.perChapter;
+      const score=record.best.slice(lo,hi).reduce((a,b)=>a+(b?.stars||0),0);
+      return `<button class="chapter-card ${i===chapter?'current':''} ${i>latest?'future':''}" data-cmd="tab-${i}">
+        <strong>第 ${i+1} 章　${name}</strong><span>${lo+1}–${hi} 关　${i>latest?'待解锁':'★ '+score+'/'+B.perChapter*3}</span>
+      </button>`;
+    });
+    modal('directory','章节目录',`<div class="tabs">${tabs.join('')}</div><div class="levels">${cards.join('')}</div>${mapFooter(true)}`);
+    popup.querySelector('[aria-pressed="true"]').focus({preventScroll:true});
+  }
+  function picker(){
+    const first=chapter*B.perChapter;
     modal('picker','选择关卡',`
-      <div class="tabs">${B.chapters.map((name,i)=>`<button data-cmd="tab-${i}" aria-pressed="${i===chapter}">${name}</button>`).join('')}</div>
-      <div class="levels">${levels.slice(chapter*6,chapter*6+6).map(l=>{
+      <div class="chapter-nav">
+        <button data-cmd="tab-${chapter-1}" aria-label="上一章" ${chapter===0?'disabled':''}><span>‹</span></button>
+        <strong>第 ${chapter+1} 章 · ${B.chapters[chapter]}</strong>
+        <button data-cmd="tab-${chapter+1}" aria-label="下一章" ${chapter===B.chapters.length-1?'disabled':''}><span>›</span></button>
+      </div>
+      <div class="levels">${levels.slice(first,first+B.perChapter).map(l=>{
         const best=record.best[l.id], lock=l.id>unlocked();
         return `<button class="level-card ${l.id===game.id?'current':''}" data-cmd="level-${l.id}" ${lock?'disabled':''}
           title="${lock?'通过上一关即可解锁':best?'最高分 '+best.score:'进入本关'}">
@@ -446,7 +472,7 @@ function choose(i){
           ${lock?'<div class="rating" aria-label="未解锁">'+icon('lock')+'</div>':stars(best?.stars||0)}
         </button>`;
       }).join('')}</div>
-      <p>已收集 ${sum} / ${levels.length*3} 颗星 · 已通关 ${record.best.length} / ${levels.length} 关</p>`);
+      ${mapFooter()}`);
   }
   function options(){
     const list=[['music','背景音乐'],['sound','消除音效'],['hints','自动提示'],['reduced','减少动态效果']];
@@ -460,8 +486,9 @@ function choose(i){
       [0,'交换相邻糖果','横向或竖向连成 3 个即可。完成所有目标就能过关，余下每步奖励 90 分。'],
       [1,'合成特殊糖','四连清一行或一列，T 形或 L 形清一片。再次消除特殊糖或互换两颗来触发。'],
       [6,'彩虹糖','五连合成。交换时清除同色糖果，两颗彩虹糖交换可清全屏。'],
-      [7,'打碎冰块','消除冰块所在格的糖果。'],
-      [8,'收集樱花','让花朵落到底行，也可以用特效或魔法棒直接收集。'],
+      [7,'打碎冰块','消除冰上的糖果。标 2 的深蓝冰需要消除两次，每次计一层。'],
+      [8,'收集樱花','让花落到底行。差一格就能直接下滑收集，也可用特效或魔法棒。'],
+      [9,'特殊糖任务','彩虹糖带星标表示合成任务。每合成一颗条纹糖、爆炸糖或彩虹糖都计一次。'],
       ['wand','魔法棒和重排','魔法棒点掉一格，重排打乱糖果。都不扣步数，每关重新补满。灯泡提示不限次。'],
     ];
     modal('help-page','玩法说明',tips.map(([c,t,d])=>`<div class="help"><img alt="" src="${img(c)}"><p><b>${t}</b>　${d}</p></div>`).join('')+
@@ -489,6 +516,7 @@ function choose(i){
   }
   function back(){
     if(page==='result')return;
+    if(page==='directory')return picker();
     if(page==='help-page' || page==='restart') return options();
     if(page==='picker' && B.outcome(game)!=='play') return result(false);
     page='play';popup.close();scheduleHint();
@@ -504,8 +532,11 @@ function choose(i){
         settings[k]=!settings[k];button.setAttribute('aria-checked',settings[k]);
         document.body.classList.toggle('reduced',settings.reduced);wake();syncSound();save();break;
       case 'back':back();break;
-      case 'picker':chapter=Math.floor(game.id/6);picker();break;
-      case 'tab':chapter=Number(k);picker();popup.querySelector('[aria-pressed="true"]').focus();break;
+      case 'picker':chapter=B.chapterOf(game.id);picker();break;
+      case 'directory':directory(Math.floor(chapter/10));break;
+      case 'section':directory(Number(k));break;
+      case 'latest':chapter=B.chapterOf(unlocked());picker();break;
+      case 'tab':if(B.chapters[k]){chapter=Number(k);picker();}break;
       case 'level':
         if(Number(k)<=unlocked()) openLevel(Number(k));
         break;

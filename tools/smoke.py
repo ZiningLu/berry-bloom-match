@@ -73,7 +73,15 @@ with sync_playwright() as session:
     page.set_viewport_size(dict(width=390,height=844))
     page.locator('#map').tap()
     page.screenshot(path=CHECKS/'levels.png',animations='disabled')
-    assert page.locator('.level-card:disabled').count()==5
+    assert page.locator('.level-card:disabled').count()==9
+    page.locator('[data-cmd="directory"]').tap()
+    page.locator('[data-cmd="section-4"]').tap()
+    page.screenshot(path=CHECKS/'directory.png',animations='disabled')
+    page.locator('[data-cmd="tab-49"]').tap()
+    assert page.locator('[data-cmd="level-499"]').is_disabled()
+    assert page.locator('[aria-label="下一章"]').is_disabled()
+    page.locator('[data-cmd="latest"]').tap()
+    assert page.locator('[data-cmd="level-0"]').is_enabled()
     page.locator('.close').tap()
     page.locator('#settings').tap()
     page.locator('[data-cmd="toggle-reduced"]').tap()
